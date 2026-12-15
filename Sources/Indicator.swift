@@ -1,7 +1,7 @@
 import AppKit
 
 /// A small pill at the bottom of the screen: a wave that follows your voice while the microphone is on,
-/// then "Finishing". Clicks go through it and it never takes the keyboard.
+/// then three dots while the text is finished. Clicks go through it and it never takes the keyboard.
 final class Indicator {
     enum Look { case listening, finishing }
 
@@ -38,8 +38,10 @@ final class Indicator {
 }
 
 final class Pill: NSView {
-    private static let size = NSSize(width: 124, height: 34)
-    private static let bars = 17, barWidth: CGFloat = 3, gap: CGFloat = 2.5, tallest: CGFloat = 22
+    private static let size = NSSize(width: 62, height: 34)
+    private static let bars = 9, barWidth: CGFloat = 3, gap: CGFloat = 2.5, tallest: CGFloat = 22
+    private static let orange = NSColor(srgbRed: 1, green: 0.55, blue: 0.26, alpha: 1)
+    private static let beige = NSColor(srgbRed: 0.91, green: 0.83, blue: 0.71, alpha: 1)
     private var wave: [CALayer] = []
     private var recent = [CGFloat](repeating: 0, count: 64)     // newest first
     private var level: CGFloat = 0
@@ -52,19 +54,26 @@ final class Pill: NSView {
         layer?.borderWidth = 1
         layer?.borderColor = NSColor(white: 1, alpha: 0.18).cgColor     // keeps its edge on a black window
         if look == .finishing {
-            let font = NSFont.systemFont(ofSize: 13, weight: .medium)
-            let text = NSAttributedString(string: "Finishing", attributes: [.font: font, .foregroundColor: NSColor.white])
-            let label = CATextLayer(), size = text.size()
-            label.string = text
-            label.contentsScale = 2
-            label.frame = CGRect(x: (bounds.width - ceil(size.width)) / 2, y: (bounds.height - ceil(size.height)) / 2,
-                                 width: ceil(size.width), height: ceil(size.height))
-            layer?.addSublayer(label)
+            let dot: CGFloat = 5, apart: CGFloat = 11
+            for i in 0..<3 {
+                let light = CALayer()
+                light.frame = CGRect(x: bounds.midX - dot / 2 + CGFloat(i - 1) * apart, y: bounds.midY - dot / 2, width: dot, height: dot)
+                light.cornerRadius = dot / 2
+                light.backgroundColor = Self.beige.cgColor
+                if !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+                    let pulse = CABasicAnimation(keyPath: "opacity")
+                    pulse.fromValue = 1; pulse.toValue = 0.3; pulse.duration = 0.45
+                    pulse.autoreverses = true; pulse.repeatCount = .infinity
+                    pulse.timeOffset = 0.9 - Double(i) * 0.2
+                    light.add(pulse, forKey: nil)
+                }
+                layer?.addSublayer(light)
+            }
             return
         }
         for _ in 0..<Self.bars {
             let bar = CALayer()
-            bar.backgroundColor = NSColor.white.cgColor
+            bar.backgroundColor = Self.orange.cgColor
             bar.cornerRadius = Self.barWidth / 2
             layer?.addSublayer(bar)
             wave.append(bar)
