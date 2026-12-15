@@ -30,6 +30,13 @@ final class Dictation {
         keys.onEscape = { [weak self] in self?.discard(removingWords: true) }
     }
 
+    /// Shows the wave for four seconds without recording, to look at it: `make wave`.
+    func preview() {
+        guard state == .idle else { return }
+        indicator.show(.listening, preview: true)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 4) { if self.state == .idle { self.indicator.show(nil) } }
+    }
+
     func warmUp() { if !session.isRunning { sessionIsReady = false; session.start() } }
     func shutDown() { session.stop() }
 

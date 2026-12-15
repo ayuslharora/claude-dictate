@@ -16,6 +16,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             case "ready": self?.dictation.sessionReady()
             case "live": self?.dictation.hearing(m["text"] as? String ?? "")
             case "text": self?.dictation.heard(m["text"] as? String ?? "")
+            case "wave": self?.dictation.preview()
             case "quit": NSApp.terminate(nil)
             default: break
             }

@@ -1,4 +1,4 @@
-.PHONY: all install button login trust fn-quiet start stop uninstall clean
+.PHONY: all install button login trust fn-quiet wave start stop uninstall clean
 
 APP := build/ClaudeDictate.app
 BIN := $(APP)/Contents/MacOS/ClaudeDictate
@@ -45,6 +45,10 @@ trust:
 fn-quiet:
 	@mkdir -p build
 	clang -framework Foundation -o build/fnquiet scripts/fnquiet.m && build/fnquiet
+
+# Shows the wave for four seconds, without the microphone.
+wave:
+	printf '{"type":"wave"}' | nc -U ~/.claude-dictate/sock
 
 start:
 	open -gj ~/Applications/ClaudeDictate.app

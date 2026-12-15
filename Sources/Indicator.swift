@@ -15,11 +15,13 @@ final class Indicator {
         p.hasShadow = true
         p.ignoresMouseEvents = true
         p.hidesOnDeactivate = false
+        p.canHide = false
         p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         return p
     }()
 
-    func show(_ look: Look?) {
+    /// `preview` moves the wave by itself, without the microphone.
+    func show(_ look: Look?, preview: Bool = false) {
         if timer != nil { timer?.invalidate(); timer = nil; loudness.stop() }
         guard let look else { panel.orderOut(nil); return }
         let pill = Pill(look)
@@ -28,16 +30,21 @@ final class Indicator {
         if let area = NSScreen.main?.visibleFrame {
             panel.setFrameOrigin(NSPoint(x: (area.midX - pill.frame.width / 2).rounded(), y: area.minY + 24))
         }
+        if NSApp.isHidden { NSApp.unhideWithoutActivation() }   // started out of sight at login, which hides its windows too
         panel.orderFrontRegardless()
         panel.invalidateShadow()
         guard look == .listening else { return }
-        loudness.start()
+        if !preview { loudness.start() }
+        var beat = 0.0
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
             guard let self, self.timer != nil else { return }
-            let seen = self.panel.occlusionState.contains(.visible) && self.panel.isOnActiveSpace
-            Log.write("wave \(seen ? "visible" : "HIDDEN") at \(Int(self.panel.frame.minX)),\(Int(self.panel.frame.minY))")
+            let p = self.panel
+            Log.write("wave \(p.occlusionState.contains(.visible) && p.isOnActiveSpace ? "visible" : "HIDDEN") (app hidden \(NSApp.isHidden), shown \(p.isVisible), this space \(p.isOnActiveSpace), uncovered \(p.occlusionState.contains(.visible)))")
         }
-        timer = Timer(timeInterval: 1 / 50, repeats: true) { [weak self, weak pill] _ in pill?.hear(self?.loudness.next()) }
+        timer = Timer(timeInterval: 1 / 50, repeats: true) { [weak self, weak pill] _ in
+            beat += 1
+            pill?.hear(preview ? Float(0.5 + 0.4 * sin(beat * 0.35)) : self?.loudness.next())
+        }
         RunLoop.main.add(timer!, forMode: .common)
     }
 }
