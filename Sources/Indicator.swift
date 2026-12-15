@@ -67,7 +67,6 @@ final class Pill: NSView {
     private static let size = NSSize(width: 62, height: 34)
     private static let bars = 7, barWidth: CGFloat = 3, gap: CGFloat = 2.5, tallest: CGFloat = 20
     private static let dot: CGFloat = 5.5, apart: CGFloat = 11, rise: CGFloat = 8
-    private static let tint: CGFloat = 0.10
     private static let orange = NSColor(srgbRed: 1, green: 0.48, blue: 0.16, alpha: 1)
     private let wave = CALayer(), dots = CALayer()
     private var recent = [CGFloat](repeating: 0, count: 64)     // newest first
@@ -108,8 +107,8 @@ final class Pill: NSView {
         return l
     }
 
-    /// Clear glass, drawn here because macOS's own blurs whatever is behind it: a breath of dark so the
-    /// orange reads on a white page, a shine from above, a fine bright edge and a soft shadow around it.
+    /// Clear glass: a lens that bends what is behind it towards the rim, with a shine from above,
+    /// a faint edge and a soft shadow around it. Where there is no lens, a breath of dark instead.
     private func addGlass(around canvas: NSView) {
         let place = NSRect(x: Self.margin, y: Self.margin, width: Self.size.width, height: Self.size.height)
         let shape = CGPath(roundedRect: canvas.bounds, cornerWidth: place.height / 2, cornerHeight: place.height / 2, transform: nil)
@@ -129,13 +128,16 @@ final class Pill: NSView {
         outside.fillRule = .evenOdd
         shadow.mask = outside
 
-        let body = CAShapeLayer()
-        body.path = shape
-        body.fillColor = NSColor(white: 0, alpha: Self.tint).cgColor
+        let body = Lens.layer(size: place.size) ?? {
+            let plain = CAShapeLayer()
+            plain.path = shape
+            plain.fillColor = NSColor(white: 0, alpha: 0.1).cgColor
+            return plain
+        }()
 
         let shine = CAGradientLayer()
         shine.frame = canvas.bounds
-        shine.colors = [white(0.20), white(0.03), white(0), white(0.07)]
+        shine.colors = [white(0.14), white(0.02), white(0), white(0.05)]
         shine.locations = [0, 0.42, 0.7, 1]
         shine.startPoint = CGPoint(x: 0.5, y: 1)
         shine.endPoint = CGPoint(x: 0.5, y: 0)
@@ -145,7 +147,7 @@ final class Pill: NSView {
 
         let edge = CAGradientLayer()
         edge.frame = canvas.bounds
-        edge.colors = [white(0.75), white(0.22), white(0.45)]
+        edge.colors = [white(0.20), white(0.02), white(0.10)]
         edge.startPoint = CGPoint(x: 0.2, y: 1)
         edge.endPoint = CGPoint(x: 0.8, y: 0)
         let line = CAShapeLayer()
