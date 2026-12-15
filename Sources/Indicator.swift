@@ -23,8 +23,8 @@ final class Indicator {
         if timer != nil { timer?.invalidate(); timer = nil; loudness.stop() }
         guard let look else { panel.orderOut(nil); return }
         let pill = Pill(look)
+        panel.setContentSize(pill.frame.size)       // first: the panel stretches its view to its own size
         panel.contentView = pill
-        panel.setContentSize(pill.frame.size)
         if let area = NSScreen.main?.visibleFrame {
             panel.setFrameOrigin(NSPoint(x: (area.midX - pill.frame.width / 2).rounded(), y: area.minY + 24))
         }
