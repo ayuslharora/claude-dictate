@@ -1,7 +1,7 @@
 import AppKit
 
 /// A small pill at the bottom of the screen: a wave that follows your voice while the microphone is on,
-/// then three dots while the text is finished. Clicks go through it and it never takes the keyboard.
+/// then three bouncing dots while the text is finished. Clicks go through it and it never takes the keyboard.
 final class Indicator {
     enum Look { case listening, finishing }
 
@@ -12,7 +12,7 @@ final class Indicator {
         p.level = .statusBar
         p.isOpaque = false
         p.backgroundColor = .clear
-        p.hasShadow = true
+        p.hasShadow = false                         // the glass brings its own
         p.ignoresMouseEvents = true
         p.hidesOnDeactivate = false
         p.canHide = false
@@ -32,7 +32,6 @@ final class Indicator {
         }
         if NSApp.isHidden { NSApp.unhideWithoutActivation() }   // started out of sight at login, which hides its windows too
         panel.orderFrontRegardless()
-        panel.invalidateShadow()
         guard look == .listening else { return }
         if !preview { loudness.start() }
         var beat = 0.0
@@ -53,31 +52,32 @@ final class Pill: NSView {
     private static let size = NSSize(width: 62, height: 34)
     private static let bars = 7, barWidth: CGFloat = 3, gap: CGFloat = 2.5, tallest: CGFloat = 22
     private static let orange = NSColor(srgbRed: 1, green: 0.55, blue: 0.26, alpha: 1)
-    private static let beige = NSColor(srgbRed: 0.91, green: 0.83, blue: 0.71, alpha: 1)
     private var wave: [CALayer] = []
     private var recent = [CGFloat](repeating: 0, count: 64)     // newest first
     private var level: CGFloat = 0
 
     init(_ look: Indicator.Look) {
         super.init(frame: NSRect(origin: .zero, size: Self.size))
-        wantsLayer = true
-        layer?.backgroundColor = NSColor(white: 0.1, alpha: 0.95).cgColor
-        layer?.cornerRadius = Self.size.height / 2
-        layer?.borderWidth = 1.5
-        layer?.borderColor = (look == .listening ? Self.orange : Self.beige).cgColor    // stands out on a dark window
+        let canvas = NSView(frame: bounds)
+        canvas.wantsLayer = true
+        addGlass(around: canvas)
+        let layer = canvas.layer
         if look == .finishing {
             let dot: CGFloat = 5, apart: CGFloat = 11
             for i in 0..<3 {
                 let light = CALayer()
                 light.frame = CGRect(x: bounds.midX - dot / 2 + CGFloat(i - 1) * apart, y: bounds.midY - dot / 2, width: dot, height: dot)
                 light.cornerRadius = dot / 2
-                light.backgroundColor = Self.beige.cgColor
+                light.backgroundColor = Self.orange.cgColor
                 if !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
-                    let pulse = CABasicAnimation(keyPath: "opacity")
-                    pulse.fromValue = 1; pulse.toValue = 0.3; pulse.duration = 0.45
-                    pulse.autoreverses = true; pulse.repeatCount = .infinity
-                    pulse.timeOffset = 0.9 - Double(i) * 0.2
-                    light.add(pulse, forKey: nil)
+                    // One after the other: each goes up and down in its own part of the round.
+                    let bounce = CAKeyframeAnimation(keyPath: "position.y"), low = light.position.y, start = Double(i) * 0.22
+                    bounce.values = [low, low, low + 7, low, low]
+                    bounce.keyTimes = [0, start, start + 0.17, start + 0.34, 1].map { NSNumber(value: $0) }
+                    bounce.timingFunctions = [.linear, .easeOut, .easeIn, .linear].map { CAMediaTimingFunction(name: $0) }
+                    bounce.duration = 0.9
+                    bounce.repeatCount = .infinity
+                    light.add(bounce, forKey: nil)
                 }
                 layer?.addSublayer(light)
             }
@@ -93,6 +93,30 @@ final class Pill: NSView {
         draw()
     }
     required init?(coder: NSCoder) { nil }
+
+    /// See-through, with a little dark in it so that the orange shows on a white page too.
+    private func addGlass(around canvas: NSView) {
+        let radius = Self.size.height / 2
+        if #available(macOS 26, *) {
+            let glass = NSGlassEffectView(frame: bounds)
+            glass.style = .clear
+            glass.cornerRadius = radius
+            glass.tintColor = NSColor(white: 0, alpha: 0.35)
+            glass.contentView = canvas
+            addSubview(glass)
+        } else {
+            let blur = NSVisualEffectView(frame: bounds)
+            blur.material = .hudWindow
+            blur.blendingMode = .behindWindow
+            blur.state = .active
+            blur.appearance = NSAppearance(named: .vibrantDark)
+            blur.wantsLayer = true
+            blur.layer?.cornerRadius = radius
+            blur.layer?.masksToBounds = true
+            blur.addSubview(canvas)
+            addSubview(blur)
+        }
+    }
 
     /// Rises at once, sinks gently. Nil: nothing new was heard, so it sinks.
     func hear(_ new: Float?) {
