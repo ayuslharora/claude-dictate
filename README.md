@@ -5,7 +5,7 @@ cursor as you say them. Let go to finish. Or tap fn twice to keep listening
 until you press fn or Return. An optional **Dictate** button in the Touch Bar starts and stops it too. Hindi comes out in English
 letters ("main ghar ja raha hoon"), never in Hindi script and never translated.
 
-No window, Dock icon or menu bar icon. Separate from ClaudeTouchBar, which it doesn't touch.
+No Dock icon or menu bar icon. Separate from ClaudeTouchBar, which it doesn't touch.
 
 ## Set up
 
@@ -32,6 +32,12 @@ Settings > Keyboard > Touch Bar Settings > "Press and hold fn key to" changes it
 
 If macOS refuses the microphone without ever asking, check `nvram boot-args`. With
 `amfi_get_out_of_my_way=1` set, macOS never shows the question for apps that Apple didn't sign.
+
+Esc throws the recording away and takes back the words it typed. If there is text right before
+your cursor, Dictate adds a space first.
+
+While the microphone is on, a small wave at the bottom of the screen follows your voice. For that
+the app measures how loud the microphone is; it doesn't keep or send the sound.
 
 | Sound | Meaning |
 |---|---|

@@ -21,7 +21,7 @@ final class LiveTyper {
 
     func begin() {
         end()
-        typed = ""; interrupted = false
+        typed = ""; interrupted = false; lead = nil
         app = NSWorkspace.shared.frontmostApplication?.processIdentifier ?? 0
         watch = NSEvent.addGlobalMonitorForEvents(matching: [.keyDown, .leftMouseDown, .rightMouseDown]) { [weak self] e in
             if !Self.isOurs(e) { self?.interrupted = true }
@@ -32,11 +32,13 @@ final class LiveTyper {
         if let w = watch { NSEvent.removeMonitor(w); watch = nil }
     }
 
-    /// Makes the typed words read `text`. False when it had to stop; nothing is typed then.
+    /// Makes the typed words read `words`. False when it had to stop; nothing is typed then.
     @discardableResult
-    func show(_ text: String) -> Bool {
+    func show(_ words: String) -> Bool {
         if NSWorkspace.shared.frontmostApplication?.processIdentifier != app { interrupted = true }
         guard !interrupted, AXIsProcessTrusted() else { return false }
+        if lead == nil { lead = space() }
+        let text = words.isEmpty ? "" : lead! + words
         guard text != typed else { return true }
         let same = zip(typed, text).prefix { $0 == $1 }.count
         let before = typed, remove = typed.count - same, add = String(text.dropFirst(same))
@@ -58,6 +60,37 @@ final class LiveTyper {
         }
         return true
     }
+
+    // MARK: A space after what's already there
+
+    private var lead: String?           // decided once, before the first word
+    private var last: (end: Date, app: pid_t)?
+
+    /// Call when a dictation is complete, so the next one can tell that it follows on.
+    func remember(sent: Bool) {
+        last = sent ? nil : (Date(), NSWorkspace.shared.frontmostApplication?.processIdentifier ?? 0)
+    }
+
+    /// " " when the new words would stick to the text before them.
+    func space() -> String {
+        switch Self.beforeCursor() {
+        case .letter(let c): return c.isLetter || c.isNumber || ".,!?;:)]}%…।".contains(c) ? " " : ""
+        // Terminals don't say what is there, and may wrongly call it empty. Then go by whether you
+        // pressed a key or clicked since the last dictation (when that was, not what it was).
+        case .unknown: return followsOn ? " " : ""
+        }
+    }
+
+    private var followsOn: Bool {
+        guard let last, NSWorkspace.shared.frontmostApplication?.processIdentifier == last.app else { return false }
+        let since = Date().timeIntervalSince(last.end)
+        return [CGEventType.keyDown, .leftMouseDown, .rightMouseDown].allSatisfy {
+            CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: $0) > since
+        }
+    }
+
+    private enum Before { case letter(Character), unknown }
+    private static func beforeCursor() -> Before { (text(before: 1)?.last).map { .letter($0) } ?? .unknown }
 
     /// Runs on the main thread once every key has been pressed.
     func whenDone(_ work: @escaping () -> Void) {
@@ -86,6 +119,10 @@ final class LiveTyper {
     /// Nil when the app doesn't say (many don't): then we rely on having counted our own letters.
     private static func textBeforeCursor(_ length: Int) -> String? {
         usleep(40_000)                  // let the app take the last letters in
+        return text(before: length)
+    }
+
+    private static func text(before length: Int) -> String? {
         var el: CFTypeRef?, sel: CFTypeRef?, out: CFTypeRef?
         let all = AXUIElementCreateSystemWide()
         AXUIElementSetMessagingTimeout(all, 0.3)
