@@ -1,0 +1,83 @@
+import Foundation
+
+/// A Claude Code session nobody sees, used only for its /voice. It has no tools, loads none
+/// of your hooks or plugins, and the add-on in mod/ stops every prompt before it is sent.
+final class HiddenClaude {
+    var onEnd: (() -> Void)?
+    var onScreen: (() -> Void)?
+    private var process: Process?
+    private var master: FileHandle?
+    private var screen = ""             // recent output, without spaces: redraws split words up
+
+    var isRunning: Bool { process?.isRunning ?? false }
+    func shows(_ text: String) -> Bool { screen.contains(text) }
+    func clearScreen() { screen = "" }
+    var asksForTrust: Bool { shows("Yes,Itrustthisfolder") }
+
+    /// What /voice itself says went wrong, in words.
+    var problem: String? {
+        let known = [("Microphoneaccessisdenied", "Allow the microphone for ClaudeDictate in Privacy & Security."),
+                     ("Noaudiodetected", "The microphone recorded silence."),
+                     ("Nospeechdetected", "No words were heard."),
+                     ("Voiceconnectionfailed", "Couldn't reach Claude's speech service."),
+                     ("needsaClaude", "Sign in to Claude Code with your claude.ai account."),
+                     ("Voicemode", "Claude's /voice isn't available right now.")]
+        return known.first { shows($0.0) }?.1
+    }
+
+    func start() {
+        guard !isRunning else { return }
+        var m: Int32 = -1, s: Int32 = -1
+        var size = winsize(ws_row: 40, ws_col: 120, ws_xpixel: 0, ws_ypixel: 0)
+        guard openpty(&m, &s, nil, nil, &size) == 0 else { Log.write("no terminal available"); return }
+        _ = fcntl(m, F_SETFD, FD_CLOEXEC)
+        let home = NSHomeDirectory()
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: home + "/.local/bin/claude")
+        p.arguments = ["--plugin-dir", Bundle.main.resourcePath! + "/mod",
+                       "--setting-sources", "project", "--strict-mcp-config", "--tools", "", "--model", "haiku",
+                       "--settings", #"{"voice":{"enabled":true,"mode":"tap"},"promptSuggestionEnabled":false}"#]
+        p.currentDirectoryURL = URL(fileURLWithPath: Server.dir + "/session")
+        p.environment = ["HOME": home, "USER": NSUserName(), "LOGNAME": NSUserName(), "TMPDIR": NSTemporaryDirectory(),
+                         "TERM": "xterm-256color", "LANG": "en_US.UTF-8", "PATH": "/usr/bin:/bin:/usr/sbin:/sbin"]
+        let end = FileHandle(fileDescriptor: s, closeOnDealloc: true)
+        p.standardInput = end; p.standardOutput = end; p.standardError = end
+        p.terminationHandler = { [weak self] p in
+            DispatchQueue.main.async {
+                Log.write("session ended (\(p.terminationStatus))")
+                guard let self, self.process === p else { return }
+                self.close(); self.onEnd?()
+            }
+        }
+        let h = FileHandle(fileDescriptor: m, closeOnDealloc: true)
+        h.readabilityHandler = { [weak self] h in
+            var buf = [UInt8](repeating: 0, count: 65536)
+            let n = read(h.fileDescriptor, &buf, buf.count)
+            guard n > 0 else { h.readabilityHandler = nil; return }
+            let text = HiddenClaude.plain(String(decoding: buf[0..<n], as: UTF8.self))
+            DispatchQueue.main.async {
+                guard let self, self.master === h else { return }
+                self.screen = String((self.screen + text).suffix(6000))
+                self.onScreen?()
+            }
+        }
+        screen = ""; master = h; process = p
+        do { try p.run() } catch { Log.write("claude didn't run: \(error.localizedDescription)"); close(); onEnd?() }
+    }
+
+    func type(_ keys: String) {
+        guard let m = master else { return }
+        let bytes = Array(keys.utf8)
+        _ = write(m.fileDescriptor, bytes, bytes.count)
+    }
+
+    func stop() { process?.terminate() }
+
+    private func close() { master?.readabilityHandler = nil; master = nil; process = nil }
+
+    private static let codes = try! NSRegularExpression(
+        pattern: "\u{1B}\\][^\u{07}\u{1B}]*(\u{07}|\u{1B}\\\\)|\u{1B}\\[[0-9;?<>=]*[A-Za-z]|\u{1B}[()][A-Z0-9]|\u{1B}.|\\s")
+    private static func plain(_ s: String) -> String {
+        codes.stringByReplacingMatches(in: s, range: NSRange(s.startIndex..., in: s), withTemplate: "")
+    }
+}

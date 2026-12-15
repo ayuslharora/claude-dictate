@@ -1,0 +1,63 @@
+.PHONY: all install button login trust fn-quiet start stop uninstall clean
+
+APP := build/ClaudeDictate.app
+BIN := $(APP)/Contents/MacOS/ClaudeDictate
+# A fixed certificate lets macOS keep the permissions across builds.
+CERT := ClaudeTouchBar Local Signing
+SIGN := $(shell security find-identity -p codesigning | grep -q "$(CERT)" && echo "$(CERT)" || echo -)
+SRC := $(wildcard Sources/*.swift)
+MOD := mod/.claude-plugin/plugin.json mod/hooks/hooks.json mod/hooks/register.ts
+
+all: $(BIN)
+
+$(BIN): $(SRC) $(MOD) Resources/Info.plist
+	rm -rf $(APP)
+	@mkdir -p $(APP)/Contents/MacOS $(APP)/Contents/Resources
+	swiftc -O -o $(BIN) $(SRC)
+	cp Resources/Info.plist $(APP)/Contents/Info.plist
+	cp -R mod $(APP)/Contents/Resources/mod
+	codesign --force --sign "$(SIGN)" $(APP)
+
+install: all
+	@mkdir -p ~/Applications ~/.claude-dictate/session && chmod 700 ~/.claude-dictate
+	rm -rf ~/Applications/ClaudeDictate.app
+	cp -R $(APP) ~/Applications/
+
+# Optional: the Dictate Quick Action, for a Touch Bar button.
+button:
+	python3 scripts/quickaction.py
+	/System/Library/CoreServices/pbs -update
+
+# Opens Dictate whenever you log in.
+AGENT := $(HOME)/Library/LaunchAgents/dev.local.ClaudeDictate.plist
+login:
+	@mkdir -p ~/Library/LaunchAgents
+	cp Resources/login.plist $(AGENT)
+	-launchctl bootout gui/$$(id -u)/dev.local.ClaudeDictate.login 2>/dev/null
+	launchctl bootstrap gui/$$(id -u) $(AGENT)
+
+# Once: answer "Yes, I trust this folder", then type /exit.
+trust:
+	@mkdir -p ~/.claude-dictate/session
+	cd ~/.claude-dictate/session && claude
+
+# Pressing fn leaves the Touch Bar as it is.
+fn-quiet:
+	@mkdir -p build
+	clang -framework Foundation -o build/fnquiet scripts/fnquiet.m && build/fnquiet
+
+start:
+	open -gj ~/Applications/ClaudeDictate.app
+
+stop:
+	printf '{"type":"quit"}' | nc -U ~/.claude-dictate/sock
+
+uninstall:
+	-$(MAKE) stop
+	-launchctl bootout gui/$$(id -u)/dev.local.ClaudeDictate.login
+	rm -f $(AGENT)
+	rm -rf ~/Applications/ClaudeDictate.app ~/Library/Services/Dictate.workflow ~/.claude-dictate
+	-tccutil reset All dev.local.ClaudeDictate
+
+clean:
+	rm -rf build

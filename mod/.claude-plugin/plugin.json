@@ -1,0 +1,5 @@
+{
+  "name": "dictate-relay",
+  "version": "0.1.0",
+  "description": "Hands what /voice heard to the ClaudeDictate app. Only for its hidden session."
+}
