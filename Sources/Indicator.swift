@@ -32,6 +32,11 @@ final class Indicator {
         panel.invalidateShadow()
         guard look == .listening else { return }
         loudness.start()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+            guard let self, self.timer != nil else { return }
+            let seen = self.panel.occlusionState.contains(.visible) && self.panel.isOnActiveSpace
+            Log.write("wave \(seen ? "visible" : "HIDDEN") at \(Int(self.panel.frame.minX)),\(Int(self.panel.frame.minY))")
+        }
         timer = Timer(timeInterval: 1 / 50, repeats: true) { [weak self, weak pill] _ in pill?.hear(self?.loudness.next()) }
         RunLoop.main.add(timer!, forMode: .common)
     }
@@ -51,8 +56,8 @@ final class Pill: NSView {
         wantsLayer = true
         layer?.backgroundColor = NSColor(white: 0.1, alpha: 0.95).cgColor
         layer?.cornerRadius = Self.size.height / 2
-        layer?.borderWidth = 1
-        layer?.borderColor = NSColor(white: 1, alpha: 0.18).cgColor     // keeps its edge on a black window
+        layer?.borderWidth = 1.5
+        layer?.borderColor = (look == .listening ? Self.orange : Self.beige).cgColor    // stands out on a dark window
         if look == .finishing {
             let dot: CGFloat = 5, apart: CGFloat = 11
             for i in 0..<3 {
