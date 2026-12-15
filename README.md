@@ -151,4 +151,4 @@ The demo shows the app's real pill and its real Hindi conversion over a sample m
 
 ---
 
-A personal project, not affiliated with or endorsed by Anthropic.
+[MIT licence](LICENSE). A personal project, not affiliated with or endorsed by Anthropic.
