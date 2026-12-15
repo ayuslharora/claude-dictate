@@ -39,7 +39,7 @@ final class Indicator {
 
 final class Pill: NSView {
     private static let size = NSSize(width: 62, height: 34)
-    private static let bars = 9, barWidth: CGFloat = 3, gap: CGFloat = 2.5, tallest: CGFloat = 22
+    private static let bars = 7, barWidth: CGFloat = 3, gap: CGFloat = 2.5, tallest: CGFloat = 22
     private static let orange = NSColor(srgbRed: 1, green: 0.55, blue: 0.26, alpha: 1)
     private static let beige = NSColor(srgbRed: 0.91, green: 0.83, blue: 0.71, alpha: 1)
     private var wave: [CALayer] = []
