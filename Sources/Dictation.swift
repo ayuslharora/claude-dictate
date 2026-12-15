@@ -119,17 +119,17 @@ final class Dictation {
             AVCaptureDevice.requestAccess(for: .audio) { ok in
                 DispatchQueue.main.async {
                     if ok, byKey, !self.held { return }     // fn was let go to answer macOS
-                    ok ? self.begin() : self.fail("Allow the microphone for ClaudeDictate in Privacy & Security.")
+                    ok ? self.begin() : self.fail(.needsYou("Allow the microphone for ClaudeDictate in Privacy & Security."))
                 }
             }
             return
-        default: fail("Allow the microphone for ClaudeDictate in Privacy & Security."); return
+        default: fail(.needsYou("Allow the microphone for ClaudeDictate in Privacy & Security.")); return
         }
         recording += 1
         guard sessionIsReady else {
             state = .waitingForClaude
             warmUp()
-            after(25, while: .waitingForClaude) { $0.fail("Claude didn't start. Run `make trust` in the claude-dictate folder.") }
+            after(25, while: .waitingForClaude) { $0.fail(.needsYou("Claude didn't start. Run `make trust` in the claude-dictate folder.")) }
             return
         }
         listen()
@@ -144,7 +144,7 @@ final class Dictation {
         session.type(" ")
         // Claude shows "tap to send" once the microphone is really on.
         after(4, while: .listening) { me in
-            if me.startedSound != me.recording { me.session.type("\u{1B}"); me.fail(me.session.problem ?? "Claude's /voice didn't start.") }
+            if me.startedSound != me.recording { me.session.type("\u{1B}"); me.fail(me.session.problem ?? .hiccup("Claude's /voice didn't start.")) }
         }
     }
 
@@ -160,7 +160,7 @@ final class Dictation {
 
     private var startedSound = 0
     private func screenChanged() {
-        if session.asksForTrust { session.stop(); if state != .idle { fail("Run `make trust` in the claude-dictate folder first.") }; return }
+        if session.asksForTrust { session.stop(); if state != .idle { fail(.needsYou("Run `make trust` in the claude-dictate folder first.")) }; return }
         guard state == .listening else { return }
         if startedSound != recording, session.shows("taptosend") { startedSound = recording; Sound.start.play(); indicator.show(.listening) }
         // /voice stops by itself after a minute of silence or ten minutes, and keeps the words unsent.
@@ -179,8 +179,8 @@ final class Dictation {
     }
 
     private func giveUpLater() {
-        after(7, while: .finishing) { if $0.updates == 0 { $0.fail($0.session.problem ?? "No words were heard.") } }
-        after(15, while: .finishing) { $0.fail($0.session.problem ?? "No words were heard.") }
+        after(5, while: .finishing) { if $0.updates == 0 { $0.fail($0.session.problem ?? .nothingSaid) } }
+        after(15, while: .finishing) { $0.fail($0.session.problem ?? .nothingSaid) }
     }
 
     private var updates = 0
@@ -203,7 +203,7 @@ final class Dictation {
         guard state == .finishing || state == .listening else { return }
         state = .writing
         let clean = Self.oneLine(Paster.inEnglishLetters(text))
-        guard !clean.isEmpty else { fail("No words were heard."); return }
+        guard !clean.isEmpty else { fail(.nothingSaid); return }
         Log.write("live updates: \(updates)")
         if !typer.typed.isEmpty {
             // Words are already at the cursor: only correct them.
@@ -217,7 +217,7 @@ final class Dictation {
                 guard typer.interrupted else { return }
                 Log.write("stopped typing: you clicked, typed or switched apps")
                 Paster.copy(clean)
-                Notice.show("You clicked or typed, so I stopped. The full text is copied: press Cmd+V.")
+                Sound.problem.play()
             }
             return
         }
@@ -227,7 +227,7 @@ final class Dictation {
         if Paster.paste(typer.space() + clean) {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { self.typer.remember(sent: wanted) }
             if wanted { DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { self.typer.pressReturn() } }
-        } else { fail("The text is copied: press Cmd+V. To paste by itself, allow ClaudeDictate in Accessibility.") }
+        } else { fail(.needsYou("The text is copied: press Cmd+V. To paste by itself, allow ClaudeDictate in Accessibility.")) }
     }
 
     // MARK: Trouble
@@ -235,16 +235,19 @@ final class Dictation {
     private func sessionEnded() {
         sessionIsReady = false
         if state == .discarding { state = .idle }
-        if state == .listening || state == .finishing { fail("Claude closed. Tap Dictate to try again.") }
+        if state == .listening || state == .finishing { fail(.hiccup("Claude closed.")) }
     }
 
-    private func fail(_ why: String) {
+    private func fail(_ trouble: Trouble) {
         state = .idle
         held = false
         typer.end()
-        Log.write("problem: \(why)")
-        Sound.problem.play()
-        Notice.show(why)
+        Log.write("\(trouble)")
+        switch trouble {
+        case .nothingSaid: break
+        case .hiccup: Sound.problem.play()
+        case .needsYou(let what): Sound.problem.play(); Notice.show(what)
+        }
     }
 
     private func after(_ seconds: Double, while expected: State, _ work: @escaping (Dictation) -> Void) {

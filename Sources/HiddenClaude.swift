@@ -15,13 +15,13 @@ final class HiddenClaude {
     var asksForTrust: Bool { shows("Yes,Itrustthisfolder") }
 
     /// What /voice itself says went wrong, in words.
-    var problem: String? {
-        let known = [("Microphoneaccessisdenied", "Allow the microphone for ClaudeDictate in Privacy & Security."),
-                     ("Noaudiodetected", "The microphone recorded silence."),
-                     ("Nospeechdetected", "No words were heard."),
-                     ("Voiceconnectionfailed", "Couldn't reach Claude's speech service."),
-                     ("needsaClaude", "Sign in to Claude Code with your claude.ai account."),
-                     ("Voicemode", "Claude's /voice isn't available right now.")]
+    var problem: Trouble? {
+        let known: [(String, Trouble)] = [("Microphoneaccessisdenied", .needsYou("Allow the microphone for ClaudeDictate in Privacy & Security.")),
+                     ("Noaudiodetected", .nothingSaid),
+                     ("Nospeechdetected", .nothingSaid),
+                     ("Voiceconnectionfailed", .hiccup("Couldn't reach Claude's speech service.")),
+                     ("needsaClaude", .needsYou("Sign in to Claude Code with your claude.ai account.")),
+                     ("Voicemode", .hiccup("Claude's /voice isn't available right now."))]
         return known.first { shows($0.0) }?.1
     }
 

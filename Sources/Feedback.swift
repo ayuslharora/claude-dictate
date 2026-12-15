@@ -5,7 +5,14 @@ enum Sound: String {
     func play() { NSSound(named: rawValue)?.play() }
 }
 
-/// A macOS notification, only when something went wrong.
+/// What can go wrong, by how much you need to know. All of it goes in the log.
+enum Trouble {
+    case nothingSaid            // no sound, no notification
+    case hiccup(String)         // a sound: trying again is enough
+    case needsYou(String)       // a notification: it won't work until you do this
+}
+
+/// A macOS notification, only for what you have to fix.
 enum Notice {
     static func show(_ text: String) {
         let p = Process()

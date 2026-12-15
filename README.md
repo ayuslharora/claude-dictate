@@ -43,7 +43,10 @@ the app measures how loud the microphone is; it doesn't keep or send the sound.
 |---|---|
 | Tink | Listening, start talking |
 | Pop | Stopped, the text is on its way |
-| Basso | Something went wrong; a notification says what |
+| Basso | It didn't work, try again. If you clicked or typed meanwhile, the full text is copied: press Cmd+V |
+
+Saying nothing is fine: Dictate stays silent. You get a notification only when it can't work until you
+fix something, such as a blocked microphone.
 
 ## How it works
 
