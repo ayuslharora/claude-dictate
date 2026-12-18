@@ -9,7 +9,9 @@ final class Indicator {
     private var timer: Timer?
     private var round = 0               // tells a late fade-out that the pill is wanted again
     private let pill = Pill()
-    private lazy var panel: NSPanel = {
+    private lazy var panel = makePanel()
+
+    private func makePanel() -> NSPanel {
         let p = NSPanel(contentRect: pill.frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         p.level = .statusBar
         p.isOpaque = false
@@ -19,16 +21,28 @@ final class Indicator {
         p.hidesOnDeactivate = false
         p.canHide = false
         p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+        p.isReleasedWhenClosed = false
         p.alphaValue = 0
         p.contentView = pill
         return p
-    }()
+    }
+
+    /// macOS can lose track of a window's Space. The window then counts as shown but is on no screen, for as
+    /// long as it lives. So every dictation gets a new one, and so does a pill that went missing midway.
+    private func renewPanel() {
+        guard !panel.isVisible || !panel.isOnActiveSpace else { return }
+        let old = panel
+        old.contentView = nil
+        old.close()
+        panel = makePanel()
+    }
 
     /// `preview` moves the wave by itself, without the microphone.
     func show(_ look: Look?, preview: Bool = false) {
         if timer != nil { timer?.invalidate(); timer = nil; loudness.stop() }
         round += 1
         guard let look else { hide(); return }
+        renewPanel()
         pill.look = look
         if let area = NSScreen.main?.visibleFrame {
             panel.setFrameOrigin(NSPoint(x: (area.midX - pill.frame.width / 2).rounded(), y: area.minY + 24 - Pill.margin))
