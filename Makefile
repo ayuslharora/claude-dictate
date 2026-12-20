@@ -1,4 +1,4 @@
-.PHONY: all install button login trust fn-quiet wave start stop uninstall clean
+.PHONY: all install icon button login trust fn-quiet wave start stop uninstall clean
 
 APP := build/ClaudeDictate.app
 BIN := $(APP)/Contents/MacOS/ClaudeDictate
@@ -10,11 +10,12 @@ MOD := mod/.claude-plugin/plugin.json mod/hooks/hooks.json mod/hooks/register.ts
 
 all: $(BIN)
 
-$(BIN): $(SRC) $(MOD) Resources/Info.plist
+$(BIN): $(SRC) $(MOD) Resources/Info.plist Resources/AppIcon.icns
 	rm -rf $(APP)
 	@mkdir -p $(APP)/Contents/MacOS $(APP)/Contents/Resources
 	swiftc -O -o $(BIN) $(SRC)
 	cp Resources/Info.plist $(APP)/Contents/Info.plist
+	cp Resources/AppIcon.icns $(APP)/Contents/Resources/
 	cp -R mod $(APP)/Contents/Resources/mod
 	codesign --force --sign "$(SIGN)" $(APP)
 
@@ -22,6 +23,10 @@ install: all
 	@mkdir -p ~/Applications ~/.claude-dictate/session && chmod 700 ~/.claude-dictate
 	rm -rf ~/Applications/ClaudeDictate.app
 	cp -R $(APP) ~/Applications/
+
+# Draws the app icon again, after a change to scripts/icon.swift.
+icon:
+	swift scripts/icon.swift Resources/AppIcon.icns
 
 # Optional: the Dictate Quick Action, for a Touch Bar button.
 button:
