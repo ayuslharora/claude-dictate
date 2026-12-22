@@ -60,16 +60,34 @@ A notification appears only when something needs you, such as a blocked micropho
 
 ## Install
 
-You need **macOS 13 or later**, Apple's Command Line Tools, and **Claude Code** signed in with a
-claude.ai account. So far it has been tested on one Mac: an M1 MacBook Pro with macOS 26 and
-Claude Code 2.1.348. The glass that bends light needs macOS 26; before that you get a plain clear pill.
+You need **macOS 13 or later** on Apple silicon or Intel, and **Claude Code** signed in with a
+claude.ai account. So far it has been tested on one Mac: an M1 MacBook Pro with macOS 26. The glass that
+bends light needs macOS 26; before that you get a plain clear pill.
+
+**With [Homebrew](https://brew.sh),** one line in Terminal:
+
+```sh
+brew install ayuslharora/tap/claude-dictate && brew services start claude-dictate
+```
+
+**Or download it:** get **ClaudeDictate.zip** from the
+[latest release](https://github.com/ayuslharora/claude-dictate/releases/latest), unzip it, move the app to
+Applications and open it. It isn't notarized by Apple, so macOS stops it the first time: click **Done**, then
+**Open Anyway** in System Settings → Privacy & Security.
+
+The app asks before it lets Claude Code use its own empty folder, and whether to open at login.
+
+<details>
+<summary>Building it from source</summary>
+
+You need Apple's Command Line Tools.
 
 ```sh
 git clone https://github.com/ayuslharora/claude-dictate && cd claude-dictate
 make install    # builds it and copies it to ~/Applications
-make trust      # once: choose "Yes, I trust this folder", then type /exit
 make login      # starts it, now and whenever you log in
 ```
+</details>
 
 Then:
 

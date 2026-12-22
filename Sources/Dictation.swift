@@ -40,6 +40,18 @@ final class Dictation {
     func warmUp() { if !session.isRunning { sessionIsReady = false; session.start() } }
     func shutDown() { session.stop() }
 
+    private var askingTrust = false
+    /// Outside the screen callback, as the question waits for your answer.
+    private func trustOnce() {
+        guard !askingTrust else { return }
+        askingTrust = true
+        DispatchQueue.main.async { [self] in
+            if Setup.mayTrustFolder() { session.trustFolder() }
+            else { session.stop(); if state != .idle { fail(.needsYou("ClaudeDictate needs that folder to work. Open it again to allow it.")) } }
+            askingTrust = false
+        }
+    }
+
     func toggle() {
         switch state {
         case .idle: begin()
@@ -129,7 +141,7 @@ final class Dictation {
         guard sessionIsReady else {
             state = .waitingForClaude
             warmUp()
-            after(25, while: .waitingForClaude) { $0.fail(.needsYou("Claude didn't start. Run `make trust` in the claude-dictate folder.")) }
+            after(25, while: .waitingForClaude) { $0.fail(.needsYou("Claude didn't start. Open Claude Code once and sign in, then try again.")) }
             return
         }
         listen()
@@ -160,7 +172,7 @@ final class Dictation {
 
     private var startedSound = 0
     private func screenChanged() {
-        if session.asksForTrust { session.stop(); if state != .idle { fail(.needsYou("Run `make trust` in the claude-dictate folder first.")) }; return }
+        if session.asksForTrust { trustOnce(); return }
         guard state == .listening else { return }
         if startedSound != recording, session.shows("taptosend") { startedSound = recording; Sound.start.play(); indicator.show(.listening) }
         // /voice stops by itself after a minute of silence or ten minutes, and keeps the words unsent.

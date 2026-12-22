@@ -13,7 +13,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             switch m["type"] as? String {
             case "toggle": self?.dictation.toggle()
             case "cancel": self?.dictation.cancel()
-            case "ready": self?.dictation.sessionReady()
+            case "ready": self?.dictation.sessionReady(); DispatchQueue.main.async { Setup.offerLogin() }
             case "live": self?.dictation.hearing(m["text"] as? String ?? "")
             case "text": self?.dictation.heard(m["text"] as? String ?? "")
             case "wave": self?.dictation.preview()

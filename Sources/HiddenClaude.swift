@@ -13,6 +13,28 @@ final class HiddenClaude {
     func shows(_ text: String) -> Bool { screen.contains(text) }
     func clearScreen() { screen = "" }
     var asksForTrust: Bool { shows("Yes,Itrustthisfolder") }
+    private var answering = false
+
+    /// Moves to "Yes" and presses Return only once Claude shows it as chosen: which answer comes first has changed before.
+    func trustFolder() {
+        guard !answering else { return }
+        answering = true
+        chooseYes(tries: 4)
+    }
+
+    private func chooseYes(tries: Int) {
+        guard isRunning else { answering = false; return }
+        let yes = screen.range(of: "❯Yes,Itrustthisfolder", options: .backwards)
+        let no = screen.range(of: "❯No,exit", options: .backwards)
+        if let yes, no.map({ $0.lowerBound < yes.lowerBound }) ?? true {
+            Log.write("folder trusted, as you agreed")
+            clearScreen(); type("\r")            // answered: never again in this session
+            return
+        }
+        guard tries > 0 else { Log.write("could not choose Yes"); answering = false; stop(); return }
+        type("\u{1B}[B")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in self?.chooseYes(tries: tries - 1) }
+    }
 
     /// What /voice itself says went wrong, in words.
     var problem: Trouble? {
@@ -27,19 +49,20 @@ final class HiddenClaude {
 
     func start() {
         guard !isRunning else { return }
+        guard let claude = ClaudeFinder.path() else { Log.write("Claude Code not found"); Setup.claudeMissing(); return }
         var m: Int32 = -1, s: Int32 = -1
         var size = winsize(ws_row: 40, ws_col: 120, ws_xpixel: 0, ws_ypixel: 0)
         guard openpty(&m, &s, nil, nil, &size) == 0 else { Log.write("no terminal available"); return }
         _ = fcntl(m, F_SETFD, FD_CLOEXEC)
         let home = NSHomeDirectory()
         let p = Process()
-        p.executableURL = URL(fileURLWithPath: home + "/.local/bin/claude")
+        p.executableURL = URL(fileURLWithPath: claude)
         p.arguments = ["--plugin-dir", Bundle.main.resourcePath! + "/mod",
                        "--setting-sources", "project", "--strict-mcp-config", "--tools", "", "--model", "haiku",
                        "--settings", #"{"voice":{"enabled":true,"mode":"tap"},"promptSuggestionEnabled":false}"#]
         p.currentDirectoryURL = URL(fileURLWithPath: Server.dir + "/session")
         p.environment = ["HOME": home, "USER": NSUserName(), "LOGNAME": NSUserName(), "TMPDIR": NSTemporaryDirectory(),
-                         "TERM": "xterm-256color", "LANG": "en_US.UTF-8", "PATH": "/usr/bin:/bin:/usr/sbin:/sbin"]
+                         "TERM": "xterm-256color", "LANG": "en_US.UTF-8", "PATH": ClaudeFinder.searchPath(for: claude)]
         let end = FileHandle(fileDescriptor: s, closeOnDealloc: true)
         p.standardInput = end; p.standardOutput = end; p.standardError = end
         p.terminationHandler = { [weak self] p in
@@ -61,7 +84,7 @@ final class HiddenClaude {
                 self.onScreen?()
             }
         }
-        screen = ""; master = h; process = p
+        screen = ""; answering = false; master = h; process = p
         do { try p.run() } catch { Log.write("claude didn't run: \(error.localizedDescription)"); close(); onEnd?() }
     }
 

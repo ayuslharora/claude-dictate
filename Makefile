@@ -1,4 +1,4 @@
-.PHONY: all install icon button login trust fn-quiet wave start stop uninstall clean
+.PHONY: all dist install icon button login trust fn-quiet wave start stop uninstall clean
 
 APP := build/ClaudeDictate.app
 BIN := $(APP)/Contents/MacOS/ClaudeDictate
@@ -18,6 +18,14 @@ $(BIN): $(SRC) $(MOD) Resources/Info.plist Resources/AppIcon.icns
 	cp Resources/AppIcon.icns $(APP)/Contents/Resources/
 	cp -R mod $(APP)/Contents/Resources/mod
 	codesign --force --sign "$(SIGN)" $(APP)
+
+# A zip for GitHub releases that runs on Apple silicon and Intel.
+dist: all
+	for a in arm64 x86_64; do swiftc -O -target $$a-apple-macosx13.0 -o build/ClaudeDictate-$$a $(SRC) || exit 1; done
+	lipo -create build/ClaudeDictate-arm64 build/ClaudeDictate-x86_64 -output $(BIN)
+	codesign --force --sign "$(SIGN)" $(APP)
+	rm -f build/ClaudeDictate.zip
+	ditto -c -k --keepParent $(APP) build/ClaudeDictate.zip
 
 install: all
 	@mkdir -p ~/Applications ~/.claude-dictate/session && chmod 700 ~/.claude-dictate
