@@ -16,6 +16,14 @@
   <img alt="Hindi in, English letters out" src="https://img.shields.io/badge/Hindi-in%20English%20letters-FF7A29">
 </p>
 
+**Install it** by pasting this line into Terminal (you need [Homebrew](https://brew.sh)):
+
+```sh
+brew install ayuslharora/tap/claude-dictate && brew services start claude-dictate
+```
+
+Then follow [the few steps after installing](#install), where you'll also find a direct download.
+
 ## What you get
 
 - **Words as you say them.** They land at your cursor while you talk, and fix themselves as
