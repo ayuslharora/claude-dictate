@@ -202,8 +202,9 @@ final class Dictation {
     func hearing(_ text: String) {
         guard state == .listening || state == .finishing else { return }
         updates += 1
-        let soFar = Self.oneLine(Romanise.text(text))
-        if !soFar.isEmpty { typer.show(soFar) }
+        let all = Self.oneLine(Romanise.text(text)), soFar = Fillers.removed(from: all)
+        // Nothing but "um" so far: also take back what was typed for it.
+        if !soFar.isEmpty || (!all.isEmpty && !typer.typed.isEmpty) { typer.show(soFar) }
     }
 
     private static func oneLine(_ s: String) -> String {
@@ -214,8 +215,12 @@ final class Dictation {
         if state == .discarding { state = .idle; return }
         guard state == .finishing || state == .listening else { return }
         state = .writing
-        let clean = Self.oneLine(Paster.inEnglishLetters(text))
-        guard !clean.isEmpty else { fail(.nothingSaid); return }
+        let clean = Fillers.removed(from: Self.oneLine(Paster.inEnglishLetters(text)))
+        guard !clean.isEmpty else {
+            if !typer.typed.isEmpty { typer.show("") }
+            fail(.nothingSaid)
+            return
+        }
         Log.write("live updates: \(updates)")
         if !typer.typed.isEmpty {
             // Words are already at the cursor: only correct them.

@@ -30,6 +30,8 @@ Then follow [the few steps after installing](#install), where you'll also find a
   `/voice` hears more.
 - **Hindi in English letters.** Say "मैं घर आ रहा हूँ" and get `main ghar aa raha hoon`. It is never
   translated and never in Hindi script. Mix both languages freely.
+- **No ums.** "Um, I think, uh, we should go" comes out as `I think we should go`. Words you may mean,
+  such as "oh", "hmm" and "like", stay.
 - **Every app.** Notes, Mail, your browser, VS Code, the terminal.
 - **Out of your way.** No Dock icon, no menu bar icon. Say nothing and it stays silent.
 - **Careful with your text.** It deletes only what it typed itself. Click or type while it writes,
