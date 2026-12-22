@@ -16,7 +16,7 @@ $(BIN): $(SRC) $(MOD) Resources/Info.plist Resources/AppIcon.icns
 	swiftc -O -o $(BIN) $(SRC)
 	cp Resources/Info.plist $(APP)/Contents/Info.plist
 	cp Resources/AppIcon.icns $(APP)/Contents/Resources/
-	cp -R mod $(APP)/Contents/Resources/mod
+	rsync -a --exclude types --exclude .DS_Store mod $(APP)/Contents/Resources/
 	codesign --force --sign "$(SIGN)" $(APP)
 
 # A zip for GitHub releases that runs on Apple silicon and Intel.

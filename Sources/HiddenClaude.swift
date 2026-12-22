@@ -47,6 +47,17 @@ final class HiddenClaude {
         return known.first { shows($0.0) }?.1
     }
 
+    /// Claude Code writes its own type files into an add-on's folder. Inside the app that would break
+    /// the app's signature, so it gets a fresh copy outside.
+    private static func addOn() -> String {
+        let inside = Bundle.main.resourcePath! + "/mod", copy = Server.dir + "/mod"
+        do {
+            if FileManager.default.fileExists(atPath: copy) { try FileManager.default.removeItem(atPath: copy) }
+            try FileManager.default.copyItem(atPath: inside, toPath: copy)
+            return copy
+        } catch { Log.write("add-on not copied: \(error.localizedDescription)"); return inside }
+    }
+
     func start() {
         guard !isRunning else { return }
         guard let claude = ClaudeFinder.path() else { Log.write("Claude Code not found"); Setup.claudeMissing(); return }
@@ -57,7 +68,7 @@ final class HiddenClaude {
         let home = NSHomeDirectory()
         let p = Process()
         p.executableURL = URL(fileURLWithPath: claude)
-        p.arguments = ["--plugin-dir", Bundle.main.resourcePath! + "/mod",
+        p.arguments = ["--plugin-dir", Self.addOn(),
                        "--setting-sources", "project", "--strict-mcp-config", "--tools", "", "--model", "haiku",
                        "--settings", #"{"voice":{"enabled":true,"mode":"tap"},"promptSuggestionEnabled":false}"#]
         p.currentDirectoryURL = URL(fileURLWithPath: Server.dir + "/session")
