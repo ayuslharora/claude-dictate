@@ -35,7 +35,7 @@ Then follow [the few steps after installing](#install), where you'll also find a
 - **Every app.** Notes, Mail, your browser, VS Code, the terminal.
 - **Out of your way.** No Dock icon, no menu bar icon. Say nothing and it stays silent.
 - **Careful with your text.** It deletes only what it typed itself. Click or type while it writes,
-  and it stops and leaves the full text on your clipboard.
+  and it stops there. It never reads or changes your clipboard.
 
 ## How to use it
 
@@ -64,7 +64,7 @@ straight through.
 |---|---|
 | **Tink** | Listening, start talking |
 | **Pop** | Stopped |
-| **Basso**, a low note | It didn't work, try again. If you clicked or typed meanwhile, press <kbd>⌘</kbd><kbd>V</kbd> for the full text |
+| **Basso**, a low note | It didn't work, or you clicked or typed meanwhile and the last words are missing. Try again |
 
 A notification appears only when something needs you, such as a blocked microphone.
 

@@ -2,11 +2,16 @@ import AppKit
 import ApplicationServices
 
 /// Types words at your cursor while you are still talking, and corrects them as /voice changes its mind.
-/// It deletes only what it typed itself: once you click, type or switch apps, it stops for that recording.
+/// It never touches your clipboard, and deletes only what it typed itself: once you click, type or switch apps, it stops for that recording.
 final class LiveTyper {
     /// Marks our own key presses, so they aren't taken for yours.
     static let mark: Int64 = 0x44494354
     static func isOurs(_ e: NSEvent) -> Bool { e.cgEvent?.getIntegerValueField(.eventSourceUserData) == mark }
+
+    @discardableResult
+    static func requestAccess() -> Bool {
+        AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue(): true] as CFDictionary)
+    }
 
     private(set) var typed = ""         // what stands at the cursor, once the queue is done
     private(set) var interrupted = false

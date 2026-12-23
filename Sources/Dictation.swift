@@ -1,7 +1,7 @@
 import AppKit
 import AVFoundation
 
-/// One recording at a time, from the first tap to the pasted text.
+/// One recording at a time, from the first tap to the finished text.
 final class Dictation {
     private enum State { case idle, waitingForClaude, listening, finishing, writing, discarding }
     private var state = State.idle { didSet {
@@ -215,36 +215,30 @@ final class Dictation {
         if state == .discarding { state = .idle; return }
         guard state == .finishing || state == .listening else { return }
         state = .writing
-        let clean = Fillers.removed(from: Self.oneLine(Paster.inEnglishLetters(text)))
+        let clean = Fillers.removed(from: Self.oneLine(Romanise.lastResort(text)))
         guard !clean.isEmpty else {
             if !typer.typed.isEmpty { typer.show("") }
             fail(.nothingSaid)
             return
         }
         Log.write("live updates: \(updates)")
-        if !typer.typed.isEmpty {
-            // Words are already at the cursor: only correct them.
-            typer.show(clean)
-            typer.whenDone { [typer] in
-                if self.dropped { return }
-                typer.end()
-                if !typer.interrupted { typer.remember(sent: self.returnWanted) }
-                if self.returnWanted, !typer.interrupted { typer.pressReturn() }
-                self.state = .idle
-                guard typer.interrupted else { return }
-                Log.write("stopped typing: you clicked, typed or switched apps")
-                Paster.copy(clean)
-                Sound.problem.play()
-            }
+        // Nothing at the cursor yet: type it wherever the cursor is now.
+        if typer.typed.isEmpty { typer.begin() }
+        guard AXIsProcessTrusted() else {
+            fail(.needsYou("To type your words, allow ClaudeDictate in Privacy & Security, Accessibility."))
             return
         }
-        typer.end()
-        let wanted = returnWanted
-        state = .idle
-        if Paster.paste(typer.space() + clean) {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { self.typer.remember(sent: wanted) }
-            if wanted { DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { self.typer.pressReturn() } }
-        } else { fail(.needsYou("The text is copied: press Cmd+V. To paste by itself, allow ClaudeDictate in Accessibility.")) }
+        typer.show(clean)               // where words were typed already, this only corrects them
+        typer.whenDone { [typer] in
+            if self.dropped { return }
+            typer.end()
+            if !typer.interrupted { typer.remember(sent: self.returnWanted) }
+            if self.returnWanted, !typer.interrupted { typer.pressReturn() }
+            self.state = .idle
+            guard typer.interrupted else { return }
+            Log.write("stopped typing: you clicked, typed or switched apps")
+            Sound.problem.play()
+        }
     }
 
     // MARK: Trouble

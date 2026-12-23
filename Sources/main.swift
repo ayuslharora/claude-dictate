@@ -2,7 +2,7 @@ import AppKit
 
 /// ClaudeDictate has no window, Dock icon or menu bar icon. The "Dictate" Quick Action sends
 /// it "toggle": the first starts Claude Code's /voice in a hidden session, the next stops it
-/// and pastes what it heard into the app in front. Holding fn does the same.
+/// and types what it heard into the app in front. Holding fn does the same.
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let server = Server()
     private let dictation = Dictation()
@@ -22,7 +22,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         guard server.start() else { Log.write("could not open the socket"); NSApp.terminate(nil); return }
-        Paster.requestAccess()
+        LiveTyper.requestAccess()
         dictation.warmUp()
         fnKey.onHold = { [weak self] in self?.dictation.hold() }
         fnKey.onDoubleTap = { [weak self] in self?.dictation.keepListening() }

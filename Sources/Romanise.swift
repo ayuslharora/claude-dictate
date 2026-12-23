@@ -3,6 +3,13 @@ import Foundation
 /// Hindi script to the English letters people type, on the spot: "मैं घर जा रहा हूँ" is "main ghar ja raha hoon".
 /// Used for words while you are still talking, and when Claude couldn't convert the finished text.
 enum Romanise {
+    /// The last guard against Hindi script, for when Claude couldn't convert it. Clumsier.
+    static func lastResort(_ s: String) -> String {
+        guard hasHindi(s) else { return s }
+        Log.write("used the fallback conversion")
+        return text(s)
+    }
+
     static func hasHindi(_ s: String) -> Bool { s.unicodeScalars.contains { (0x0900...0x097F).contains($0.value) } }
 
     static func text(_ s: String) -> String {
