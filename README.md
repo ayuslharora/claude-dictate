@@ -35,7 +35,8 @@ Then follow [the few steps after installing](#install), where you'll also find a
 - **Every app.** Notes, Mail, your browser, VS Code, the terminal.
 - **Out of your way.** No Dock icon, no menu bar icon. Say nothing and it stays silent.
 - **Careful with your text.** It deletes only what it typed itself. Click or type while it writes,
-  and it stops there. It never reads or changes your clipboard.
+  and it stops there; <kbd>⌥</kbd> + <kbd>V</kbd> types the whole text where you want it. It never
+  reads or changes your clipboard.
 
 ## How to use it
 
@@ -45,6 +46,7 @@ Then follow [the few steps after installing](#install), where you'll also find a
 | **Double-tap** <kbd>fn</kbd> | Keeps listening until you press <kbd>fn</kbd> or <kbd>return</kbd> |
 | <kbd>return</kbd> | Finishes the recording without sending your message. Press it again to send |
 | <kbd>esc</kbd> | Throws the recording away and takes back the words it typed |
+| <kbd>⌥</kbd> + <kbd>V</kbd> | Types your last dictation again, for when no text box was selected or you clicked away |
 
 Wait for the *tink* before you talk. A single quick tap does nothing, and <kbd>fn</kbd> with another
 key, such as <kbd>delete</kbd>, works as usual.
@@ -64,7 +66,7 @@ straight through.
 |---|---|
 | **Tink** | Listening, start talking |
 | **Pop** | Stopped |
-| **Basso**, a low note | It didn't work, or you clicked or typed meanwhile and the last words are missing. Try again |
+| **Basso**, a low note | It didn't work, try again. If no text box was selected, or you clicked or typed meanwhile, press <kbd>⌥</kbd> + <kbd>V</kbd> for the full text |
 
 A notification appears only when something needs you, such as a blocked microphone.
 
@@ -157,7 +159,8 @@ to the app before anything is sent as a prompt.
 - **Your keys.** It watches for fn. Other keys are noticed only while fn is down or a recording runs, and
   never recorded. Return and Esc are held back only until the text is finished.
 - **Your text.** It looks at the letters just before the cursor, to add a missing space and to check
-  that it deletes only its own words. Nothing is stored.
+  that it deletes only its own words. Your last dictation stays in memory for <kbd>⌥</kbd> + <kbd>V</kbd>, until the next one
+  or until Dictate quits. Nothing is saved to disk.
 - **The log,** `~/.claude-dictate/log.txt`, holds times and problems, never what you said.
 
 ## Good to know

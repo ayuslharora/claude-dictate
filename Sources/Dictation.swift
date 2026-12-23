@@ -13,11 +13,16 @@ final class Dictation {
         case .finishing: indicator.show(.finishing)
         default: indicator.show(nil)
         }
-        if state == .idle { returnWanted = false }
+        if state == .idle {
+            returnWanted = false
+            if againWanted { againWanted = false; DispatchQueue.main.async { self.typeAgain() } }
+        }
     } }
     private let keys = KeyGuard()
     private let indicator = Indicator()
     private var returnWanted = false    // you pressed Return before the text was complete
+    private var lastText: String?       // for Option+V: in memory only, until the next dictation
+    private var againWanted = false     // Option+V while a recording was still being thrown away
     private let session = HiddenClaude()
     private var sessionIsReady = false
     private let typer = LiveTyper()
@@ -222,13 +227,37 @@ final class Dictation {
             return
         }
         Log.write("live updates: \(updates)")
+        lastText = clean
         // Nothing at the cursor yet: type it wherever the cursor is now.
         if typer.typed.isEmpty { typer.begin() }
+        write(clean)
+    }
+
+    /// Option+V: the whole last dictation at the cursor, for when it had nowhere to go.
+    func typeAgain() {
+        if state == .discarding { againWanted = true; return }
+        guard state == .idle, let lastText else { NSSound.beep(); return }
+        recording += 1                  // timers of the last recording leave this alone
+        dropped = false
+        state = .writing
+        Log.write("typing the last dictation again")
+        typer.begin()
+        write(lastText)
+    }
+
+    private func write(_ clean: String) {
         guard AXIsProcessTrusted() else {
             fail(.needsYou("To type your words, allow ClaudeDictate in Privacy & Security, Accessibility."))
             return
         }
         typer.show(clean)               // where words were typed already, this only corrects them
+        if typer.nowhere {
+            typer.end()
+            state = .idle
+            Log.write("no text box to type in")
+            Sound.problem.play()
+            return
+        }
         typer.whenDone { [typer] in
             if self.dropped { return }
             typer.end()

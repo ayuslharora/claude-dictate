@@ -7,6 +7,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let server = Server()
     private let dictation = Dictation()
     private let fnKey = FnKey()
+    private let againKey = AgainKey()
 
     func applicationDidFinishLaunching(_ note: Notification) {
         server.onMessage = { [weak self] m in
@@ -30,6 +31,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         fnKey.onRelease = { [weak self] in self?.dictation.letGo() }
         fnKey.onOtherKey = { [weak self] in self?.dictation.letGo(andDrop: true) }
         fnKey.start()
+        againKey.onPress = { [weak self] in self?.dictation.typeAgain() }
+        againKey.start()
         if CommandLine.arguments.contains("--toggle") { dictation.toggle() }
     }
 

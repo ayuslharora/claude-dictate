@@ -15,6 +15,7 @@ final class LiveTyper {
 
     private(set) var typed = ""         // what stands at the cursor, once the queue is done
     private(set) var interrupted = false
+    private(set) var nowhere = false    // no text box to type in; macOS would beep at every letter
     private var app: pid_t = 0
     private var watch: Any?
     private let queue = DispatchQueue(label: "typing")
@@ -26,7 +27,7 @@ final class LiveTyper {
 
     func begin() {
         end()
-        typed = ""; interrupted = false; lead = nil
+        typed = ""; interrupted = false; nowhere = false; lead = nil
         app = NSWorkspace.shared.frontmostApplication?.processIdentifier ?? 0
         watch = NSEvent.addGlobalMonitorForEvents(matching: [.keyDown, .leftMouseDown, .rightMouseDown]) { [weak self] e in
             if !Self.isOurs(e) { self?.interrupted = true }
@@ -42,6 +43,10 @@ final class LiveTyper {
     func show(_ words: String) -> Bool {
         if NSWorkspace.shared.frontmostApplication?.processIdentifier != app { interrupted = true }
         guard !interrupted, AXIsProcessTrusted() else { return false }
+        if typed.isEmpty, !words.isEmpty {
+            nowhere = Self.noTextBox(in: app)
+            if nowhere { return false }
+        }
         if lead == nil { lead = space() }
         let text = words.isEmpty ? "" : lead! + words
         guard text != typed else { return true }
@@ -64,6 +69,34 @@ final class LiveTyper {
             }
         }
         return true
+    }
+
+    // MARK: Is there a text box?
+
+    /// True only when the app clearly says that something other than text is selected. Many apps don't say,
+    /// or say it wrongly (browsers, VS Code, some terminals): those get the words anyway.
+    static func noTextBox(in app: pid_t) -> Bool {
+        let running = NSRunningApplication(processIdentifier: app)
+        if isChromium(running?.bundleURL) { return false }
+        let front = AXUIElementCreateApplication(app)
+        AXUIElementSetMessagingTimeout(front, 0.3)
+        var el: CFTypeRef?, role: CFTypeRef?, names: CFArray?
+        guard AXUIElementCopyAttributeValue(front, kAXFocusedUIElementAttribute as CFString, &el) == .success, let el else { return false }
+        let field = el as! AXUIElement
+        guard AXUIElementCopyAttributeNames(field, &names) == .success, let names = names as? [String],
+              AXUIElementCopyAttributeValue(field, kAXRoleAttribute as CFString, &role) == .success, let role = role as? String
+        else { return false }
+        if names.contains(kAXSelectedTextRangeAttribute) || ["AXTextField", "AXTextArea", "AXComboBox", "AXWebArea"].contains(role) { return false }
+        // Other makers' terminals may offer nothing but their window.
+        if ["AXWindow", "AXUnknown"].contains(role) { return running?.bundleIdentifier?.hasPrefix("com.apple.") ?? false }
+        return true
+    }
+
+    /// Chrome, Brave, Edge, and apps made with Electron.
+    private static func isChromium(_ app: URL?) -> Bool {
+        guard let dir = app?.appendingPathComponent("Contents/Frameworks").path,
+              let all = try? FileManager.default.contentsOfDirectory(atPath: dir) else { return false }
+        return all.contains { $0.hasSuffix(" Framework.framework") }
     }
 
     // MARK: A space after what's already there
