@@ -52,7 +52,7 @@ final class Dictation {
         askingTrust = true
         DispatchQueue.main.async { [self] in
             if Setup.mayTrustFolder() { session.trustFolder() }
-            else { session.stop(); if state != .idle { fail(.needsYou("ClaudeDictate needs that folder to work. Open it again to allow it.")) } }
+            else { session.stop(); if state != .idle { fail(.needsYou("Claude Dictate needs that folder to work. Open it again to allow it.")) } }
             askingTrust = false
         }
     }
@@ -136,11 +136,11 @@ final class Dictation {
             AVCaptureDevice.requestAccess(for: .audio) { ok in
                 DispatchQueue.main.async {
                     if ok, byKey, !self.held { return }     // fn was let go to answer macOS
-                    ok ? self.begin() : self.fail(.needsYou("Allow the microphone for ClaudeDictate in Privacy & Security."))
+                    ok ? self.begin() : self.fail(.needsYou("Allow the microphone for Claude Dictate in Privacy & Security."))
                 }
             }
             return
-        default: fail(.needsYou("Allow the microphone for ClaudeDictate in Privacy & Security.")); return
+        default: fail(.needsYou("Allow the microphone for Claude Dictate in Privacy & Security.")); return
         }
         recording += 1
         guard sessionIsReady else {
@@ -247,7 +247,7 @@ final class Dictation {
 
     private func write(_ clean: String) {
         guard AXIsProcessTrusted() else {
-            fail(.needsYou("To type your words, allow ClaudeDictate in Privacy & Security, Accessibility."))
+            fail(.needsYou("To type your words, allow Claude Dictate in Privacy & Security, Accessibility."))
             return
         }
         typer.show(clean)               // where words were typed already, this only corrects them

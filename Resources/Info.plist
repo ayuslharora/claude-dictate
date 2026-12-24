@@ -3,7 +3,8 @@
 <plist version="1.0">
 <dict>
   <key>CFBundleIdentifier</key><string>dev.local.ClaudeDictate</string>
-  <key>CFBundleName</key><string>ClaudeDictate</string>
+  <key>CFBundleName</key><string>Claude Dictate</string>
+  <key>CFBundleDisplayName</key><string>Claude Dictate</string>
   <key>CFBundleExecutable</key><string>ClaudeDictate</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundlePackageType</key><string>APPL</string>

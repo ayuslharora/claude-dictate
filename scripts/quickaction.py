@@ -5,7 +5,7 @@ folder = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else "~/Library/Services"
 message = sys.argv[2] if len(sys.argv) > 2 else "toggle"
 # Tell the running app, or start it and begin recording.
 script = f"""printf '{{"type":"{message}"}}' | /usr/bin/nc -U "$HOME/.claude-dictate/sock" 2>/dev/null ||
-  /usr/bin/open -gj "$HOME/Applications/ClaudeDictate.app" --args --{message}"""
+  /usr/bin/open -gj "$HOME/Applications/Claude Dictate.app" --args --{message}"""
 
 contents = folder / "Dictate.workflow" / "Contents"
 contents.mkdir(parents=True, exist_ok=True)

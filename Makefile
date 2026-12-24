@@ -1,6 +1,9 @@
 .PHONY: all dist install icon button login trust fn-quiet wave start stop uninstall clean
 
 APP := build/ClaudeDictate.app
+DEST := $(HOME)/Applications/Claude Dictate.app
+# Its name before it had spaces.
+OLD := $(HOME)/Applications/ClaudeDictate.app
 BIN := $(APP)/Contents/MacOS/ClaudeDictate
 # A fixed certificate lets macOS keep the permissions across builds.
 CERT := ClaudeTouchBar Local Signing
@@ -29,8 +32,13 @@ dist: all
 
 install: all
 	@mkdir -p ~/Applications ~/.claude-dictate/session && chmod 700 ~/.claude-dictate
-	rm -rf ~/Applications/ClaudeDictate.app
-	cp -R $(APP) ~/Applications/
+	rm -rf "$(DEST)" "$(OLD)"
+	cp -R $(APP) "$(DEST)"
+	# Or Spotlight lists the app twice.
+	rm -rf $(APP)
+	# Or the app can go missing from the Apps view.
+	touch "$(DEST)"
+	if [ -f $(AGENT) ]; then cp Resources/login.plist $(AGENT); fi
 
 # Draws the app icon again, after a change to scripts/icon.swift.
 icon:
@@ -64,7 +72,7 @@ wave:
 	printf '{"type":"wave"}' | nc -U ~/.claude-dictate/sock
 
 start:
-	open -gj ~/Applications/ClaudeDictate.app
+	open -gj "$(DEST)"
 
 stop:
 	printf '{"type":"quit"}' | nc -U ~/.claude-dictate/sock
@@ -73,7 +81,7 @@ uninstall:
 	-$(MAKE) stop
 	-launchctl bootout gui/$$(id -u)/dev.local.ClaudeDictate.login
 	rm -f $(AGENT)
-	rm -rf ~/Applications/ClaudeDictate.app ~/Library/Services/Dictate.workflow ~/.claude-dictate
+	rm -rf "$(DEST)" "$(OLD)" ~/Library/Services/Dictate.workflow ~/.claude-dictate
 	-tccutil reset All dev.local.ClaudeDictate
 
 clean:

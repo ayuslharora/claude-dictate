@@ -38,7 +38,7 @@ final class HiddenClaude {
 
     /// What /voice itself says went wrong, in words.
     var problem: Trouble? {
-        let known: [(String, Trouble)] = [("Microphoneaccessisdenied", .needsYou("Allow the microphone for ClaudeDictate in Privacy & Security.")),
+        let known: [(String, Trouble)] = [("Microphoneaccessisdenied", .needsYou("Allow the microphone for Claude Dictate in Privacy & Security.")),
                      ("Noaudiodetected", .nothingSaid),
                      ("Nospeechdetected", .nothingSaid),
                      ("Voiceconnectionfailed", .hiccup("Couldn't reach Claude's speech service.")),

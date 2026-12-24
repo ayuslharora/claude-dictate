@@ -19,7 +19,7 @@ enum Setup {
         let key = "askedAboutLogin"
         guard !UserDefaults.standard.bool(forKey: key), !FileManager.default.fileExists(atPath: agent) else { return }
         UserDefaults.standard.set(true, forKey: key)
-        guard ask("Open ClaudeDictate when you log in?",
+        guard ask("Open Claude Dictate when you log in?",
                   "It has no window: hold fn and talk. Set System Settings > Keyboard > \"Press 🌐 key to\" to \"Do Nothing\" so that fn is free.\n\nYou can change this later in System Settings > General > Login Items.",
                   "Open at Login", "Not Now") else { return }
         do { try SMAppService.mainApp.register() } catch { Log.write("login item: \(error.localizedDescription)") }
@@ -29,8 +29,8 @@ enum Setup {
     /// Claude Code asks this about every new folder. This one is ClaudeDictate's own, and empty.
     static func mayTrustFolder() -> Bool {
         if let t = trustAnswer { return t }
-        let yes = ask("Let Claude Code use ClaudeDictate's folder?",
-                      "ClaudeDictate runs Claude Code out of sight to use its /voice. Claude Code asks whether you trust the folder it runs in:\n\n~/.claude-dictate/session\n\nClaudeDictate made this folder for itself and keeps it empty. If you agree, it answers \"Yes, I trust this folder\" for you.",
+        let yes = ask("Let Claude Code use Claude Dictate's folder?",
+                      "Claude Dictate runs Claude Code out of sight to use its /voice. Claude Code asks whether you trust the folder it runs in:\n\n~/.claude-dictate/session\n\nClaude Dictate made this folder for itself and keeps it empty. If you agree, it answers \"Yes, I trust this folder\" for you.",
                       "Trust Folder", "Cancel")
         trustAnswer = yes
         return yes
@@ -40,7 +40,7 @@ enum Setup {
     static func claudeMissing() {
         guard !toldAboutClaude else { return }
         toldAboutClaude = true
-        if ask("Claude Code isn't installed", "ClaudeDictate uses Claude Code's /voice. Install Claude Code, sign in with your claude.ai account, then open ClaudeDictate again.", "Get Claude Code", "Quit") {
+        if ask("Claude Code isn't installed", "Claude Dictate uses Claude Code's /voice. Install Claude Code, sign in with your claude.ai account, then open Claude Dictate again.", "Get Claude Code", "Quit") {
             NSWorkspace.shared.open(URL(string: "https://claude.com/claude-code")!)
         }
         NSApp.terminate(nil)
