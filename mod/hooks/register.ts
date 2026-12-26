@@ -24,6 +24,8 @@ export const register: Register = on => {
   })
 
   on('prompt.submit', async ($, e) => {
+    // A dropped prompt is back in the box for a moment: a Return then would hand it over again.
+    if (taken) return { drop: 'Taken by ClaudeDictate' }
     const heard = e.text.trim()
     taken = true
     void finish($, heard)
@@ -36,12 +38,14 @@ async function finish($: EngineInterface, heard: string) {
     await handOver($, heard)
   } finally {
     taken = false
+    await send($, { type: 'cleared' })
   }
 }
 
 async function handOver($: EngineInterface, heard: string) {
-  const [text] = await Promise.all([HINDI.test(heard) ? inEnglishLetters($, heard) : heard, empty($)])
-  await send($, { type: 'text', text })
+  // The words go out at once; emptying the box takes longer, and only the next recording needs that.
+  const words = async () => send($, { type: 'text', text: HINDI.test(heard) ? await inEnglishLetters($, heard) : heard })
+  await Promise.all([words(), empty($)])
 }
 
 // True from the submit until the box is empty again: what it holds then is not new speech.

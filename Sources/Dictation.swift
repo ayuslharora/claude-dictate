@@ -16,12 +16,21 @@ final class Dictation {
         if state == .idle {
             returnWanted = false
             if againWanted { againWanted = false; DispatchQueue.main.async { self.typeAgain() } }
+            else if nextWanted {
+                DispatchQueue.main.async { [self] in
+                    guard nextWanted, state == .idle else { return }
+                    nextWanted = false
+                    hold()
+                }
+            }
         }
     } }
     private let keys = KeyGuard()
     private let indicator = Indicator()
     private var returnWanted = false    // you pressed Return before the text was complete
     private var lastText: String?       // for Option+V: in memory only, until the next dictation
+    private var nextWanted = false      // fn is held down already, while the last recording is still being finished
+    private var boxIsFull = false       // /voice can't start before the add-on has emptied its box
     private var againWanted = false     // Option+V while a recording was still being thrown away
     private let session = HiddenClaude()
     private var sessionIsReady = false
@@ -77,6 +86,7 @@ final class Dictation {
     private var held = false            // this recording lasts as long as fn is down
 
     func hold() {
+        if [.finishing, .writing, .discarding].contains(state) { nextWanted = true; return }
         guard state == .idle else { NSSound.beep(); return }
         held = true
         begin()
@@ -97,6 +107,7 @@ final class Dictation {
     }
 
     func letGo(andDrop drop: Bool = false) {
+        nextWanted = false
         guard held else { return }
         held = false
         // Let go before the microphone was on: nothing was heard.
@@ -149,12 +160,20 @@ final class Dictation {
             after(25, while: .waitingForClaude) { $0.fail(.needsYou("Claude didn't start. Open Claude Code once and sign in, then try again.")) }
             return
         }
+        if boxIsFull { state = .waitingForClaude; return }      // boxCleared() goes on from here
         listen()
+    }
+
+    func boxCleared() {
+        guard boxIsFull else { return }
+        boxIsFull = false
+        if state == .waitingForClaude, sessionIsReady { listen() }
     }
 
     private func listen() {
         session.clearScreen()
         updates = 0
+        words = 0
         transcribing = nil
         dropped = false
         typer.begin()
@@ -207,7 +226,7 @@ final class Dictation {
         session.type(" ")
         // /voice doesn't even try with a very short recording, and is ready again after 0.8 seconds.
         after(1, while: .finishing) { if $0.updates == 0, $0.transcribing == nil { $0.fail(.nothingSaid) } }
-        // /voice sends three words or more by itself. Shorter ones wait for Return.
+        // /voice sends three words or more by itself. Shorter ones wait for Return: sendShort() presses it sooner.
         after(3, while: .finishing) { $0.session.type("\r") }
         giveUpLater()
     }
@@ -220,11 +239,19 @@ final class Dictation {
             after(1, while: .finishing) { me in
                 if me.updates == 0, let last = me.transcribing, Date().timeIntervalSince(last) > 0.95 { me.fail(.nothingSaid) }
             }
+            after(0.5, while: .finishing) { $0.sendShort() }
         }
         let says = ["Nospeechdetected", "Noaudiodetected"].filter { session.takeOff($0) }
         // Any sooner, it is still the message about the recording before.
         guard !says.isEmpty, transcribing != nil, Date().timeIntervalSince(stopped) > 0.25 else { return }
         after(0.4, while: .finishing) { if $0.updates == 0 { $0.fail(.nothingSaid) } }
+    }
+
+    /// Presses Return for one or two words once /voice is done with them. For three or more it does so itself,
+    /// and a second Return would hand them over twice.
+    private func sendShort() {
+        guard (1...2).contains(words), let last = transcribing, Date().timeIntervalSince(last) > 0.45 else { return }
+        session.type("\r")
     }
 
     private func giveUpLater() {
@@ -233,12 +260,15 @@ final class Dictation {
     }
 
     private var updates = 0
+    private var words = 0               // in the box now, as /voice counts them
     private var dropped = false
+    private var fillings = 0
 
     /// The words so far, while you are still talking.
     func hearing(_ text: String) {
         guard state == .listening || state == .finishing else { return }
         updates += 1
+        words = text.split(whereSeparator: \.isWhitespace).count
         let all = Self.oneLine(Romanise.text(text)), soFar = Fillers.removed(from: all)
         // Nothing but "um" so far: also take back what was typed for it.
         if !soFar.isEmpty || (!all.isEmpty && !typer.typed.isEmpty) { typer.show(soFar) }
@@ -249,6 +279,11 @@ final class Dictation {
     }
 
     func heard(_ text: String) {
+        boxIsFull = true
+        fillings += 1
+        let mine = fillings
+        // Emptying takes 2.4 seconds at most.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { if self.fillings == mine { self.boxCleared() } }
         if state == .discarding { state = .idle; return }
         guard state == .finishing || state == .listening else { return }
         state = .writing
@@ -306,6 +341,7 @@ final class Dictation {
 
     private func sessionEnded() {
         sessionIsReady = false
+        boxIsFull = false
         if state == .discarding { state = .idle }
         if state == .listening || state == .finishing { fail(.hiccup("Claude closed.")) }
     }
