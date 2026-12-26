@@ -5,9 +5,14 @@ final class Loudness {
     private var engine: AVAudioEngine?
     private let queue = DispatchQueue(label: "loudness")    // starting the microphone takes a moment
     private var waiting: [Float] = []                       // main thread only
+    private var measured = 0, loud = 0
+
+    /// False when nothing louder than a quiet room (0.06 at most) came in; speech is around 0.5.
+    /// Nil when the microphone gave too little to tell.
+    var heardSound: Bool? { measured < 10 ? nil : loud >= 3 }
 
     func start() {
-        waiting = []
+        waiting = []; measured = 0; loud = 0
         queue.async { [self] in
             let e = AVAudioEngine(), input = e.inputNode, format = input.outputFormat(forBus: 0)
             guard format.channelCount > 0, format.sampleRate > 0 else { return }
@@ -29,6 +34,8 @@ final class Loudness {
 
     private func add(_ levels: [Float]) {
         waiting += levels
+        measured += levels.count
+        loud += levels.filter { $0 > 0.15 }.count
         if waiting.count > 8 { waiting.removeFirst(waiting.count - 8) }     // never lag behind the voice
     }
 

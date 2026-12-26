@@ -12,6 +12,12 @@ final class HiddenClaude {
     var isRunning: Bool { process?.isRunning ?? false }
     func shows(_ text: String) -> Bool { screen.contains(text) }
     func clearScreen() { screen = "" }
+    /// True when it was there; the next call tells whether it was shown again.
+    func takeOff(_ text: String) -> Bool {
+        guard shows(text) else { return false }
+        screen = screen.replacingOccurrences(of: text, with: "")
+        return true
+    }
     var asksForTrust: Bool { shows("Yes,Itrustthisfolder") }
     private var answering = false
 

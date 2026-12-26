@@ -155,6 +155,7 @@ final class Dictation {
     private func listen() {
         session.clearScreen()
         updates = 0
+        transcribing = nil
         dropped = false
         typer.begin()
         state = .listening
@@ -176,10 +177,14 @@ final class Dictation {
     }
 
     private var startedSound = 0
+    private var micOnSince = Date()
+    private var stopped = Date()
+    private var transcribing: Date?     // when /voice last showed that it is working on this recording
     private func screenChanged() {
         if session.asksForTrust { trustOnce(); return }
+        if state == .finishing { checkForNothing(); return }
         guard state == .listening else { return }
-        if startedSound != recording, session.shows("taptosend") { startedSound = recording; Sound.start.play(); indicator.show(.listening) }
+        if startedSound != recording, session.shows("taptosend") { startedSound = recording; micOnSince = Date(); Sound.start.play(); indicator.show(.listening) }
         // /voice stops by itself after a minute of silence or ten minutes, and keeps the words unsent.
         if session.shows("dictationstopped") { state = .finishing; session.type("\r"); giveUpLater() }
     }
@@ -187,12 +192,39 @@ final class Dictation {
     // MARK: Stop
 
     private func finish() {
+        // Nothing said: Esc makes /voice drop the recording, and the next one can start at once.
+        // It never finds words in the first moment either, however loud.
+        if updates == 0, indicator.heardSound == false || Date().timeIntervalSince(micOnSince) < 0.6 {
+            Sound.stop.play()
+            session.type("\u{1B}")
+            fail(.nothingSaid)
+            return
+        }
+        session.clearScreen()
+        stopped = Date()
         state = .finishing
         Sound.stop.play()
         session.type(" ")
+        // /voice doesn't even try with a very short recording, and is ready again after 0.8 seconds.
+        after(1, while: .finishing) { if $0.updates == 0, $0.transcribing == nil { $0.fail(.nothingSaid) } }
         // /voice sends three words or more by itself. Shorter ones wait for Return.
         after(3, while: .finishing) { $0.session.type("\r") }
         giveUpLater()
+    }
+
+    /// Some noise, but no words. /voice usually says so within half a second, and is ready again 0.3 seconds
+    /// later. Sometimes its "Transcribing…", redrawn several times a second, just goes away.
+    private func checkForNothing() {
+        if session.takeOff("Transcribing") {
+            transcribing = Date()
+            after(1, while: .finishing) { me in
+                if me.updates == 0, let last = me.transcribing, Date().timeIntervalSince(last) > 0.95 { me.fail(.nothingSaid) }
+            }
+        }
+        let says = ["Nospeechdetected", "Noaudiodetected"].filter { session.takeOff($0) }
+        // Any sooner, it is still the message about the recording before.
+        guard !says.isEmpty, transcribing != nil, Date().timeIntervalSince(stopped) > 0.25 else { return }
+        after(0.4, while: .finishing) { if $0.updates == 0 { $0.fail(.nothingSaid) } }
     }
 
     private func giveUpLater() {

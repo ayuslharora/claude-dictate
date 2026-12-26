@@ -6,6 +6,7 @@ final class Indicator {
     enum Look { case listening, finishing }
 
     private let loudness = Loudness()
+    var heardSound: Bool? { loudness.heardSound }
     private var timer: Timer?
     private var round = 0               // tells a late fade-out that the pill is wanted again
     private let pill = Pill()
