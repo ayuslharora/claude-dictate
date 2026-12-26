@@ -4,6 +4,10 @@ import AppKit
 /// with another key (fn+Delete, F-keys), does nothing. Other keys are noticed only while fn is down,
 /// and never read.
 final class FnKey {
+    /// At once when fn goes down, before it is clear whether it will be held.
+    var onDown: (() -> Void)?
+    /// It was only a tap, or fn with another key.
+    var onNothing: (() -> Void)?
     var onHold: (() -> Void)?
     var onRelease: (() -> Void)?
     var onDoubleTap: (() -> Void)?
@@ -39,13 +43,14 @@ final class FnKey {
         guard down else {
             let wasHolding = holding, wasTap = pending != nil
             reset()
-            if wasHolding { onRelease?() } else if wasTap { lastTap = Date() }
+            if wasHolding { onRelease?() } else if wasTap { lastTap = Date(); onNothing?() }
             return
         }
         let second = lastTap.map { Date().timeIntervalSince($0) < Self.betweenTaps } ?? false
         lastTap = nil
         if onPress?() == true { return }
         if second { onDoubleTap?(); return }
+        onDown?()
         let work = DispatchWorkItem { [weak self] in
             guard let self else { return }
             self.pending = nil; self.holding = true; self.onHold?()
@@ -60,7 +65,7 @@ final class FnKey {
         let was = holding
         guard was || pending != nil else { return }
         reset()
-        if was { onOtherKey?() }
+        if was { onOtherKey?() } else { onNothing?() }
     }
 
     private func reset() {

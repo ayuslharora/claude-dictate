@@ -3,12 +3,13 @@ import AVFoundation
 
 /// One recording at a time, from the first tap to the finished text.
 final class Dictation {
-    private enum State { case idle, waitingForClaude, listening, finishing, writing, discarding }
+    private enum State { case idle, early, waitingForClaude, listening, finishing, writing, discarding }
     private var state = State.idle { didSet {
         guard state != oldValue else { return }
         Log.write("\(state)")
         keys.take(state == .listening || state == .finishing || state == .writing)
         switch state {
+        case .early: indicator.prepare()
         case .listening: break          // shown once the microphone is really on
         case .finishing: indicator.show(.finishing)
         default: indicator.show(nil)
@@ -71,7 +72,7 @@ final class Dictation {
         case .idle: begin()
         case .listening: finish()
         case .waitingForClaude: cancel()
-        case .finishing, .writing, .discarding: NSSound.beep()
+        case .early, .finishing, .writing, .discarding: NSSound.beep()
         }
     }
 
@@ -85,7 +86,28 @@ final class Dictation {
 
     private var held = false            // this recording lasts as long as fn is down
 
+    /// fn just went down. The microphone goes on now, so your first word isn't lost, but silently:
+    /// hold() makes it a dictation, dropEarly() throws it away.
+    func startEarly() {
+        guard state == .idle, sessionIsReady, !boxIsFull, AVCaptureDevice.authorizationStatus(for: .audio) == .authorized else { return }
+        recording += 1
+        openMicrophone(.early)
+    }
+
+    func dropEarly() {
+        guard state == .early else { return }
+        session.type("\u{1B}")          // /voice is ready again at once
+        state = .idle
+    }
+
     func hold() {
+        if state == .early {
+            held = true
+            state = .listening
+            typer.begin()
+            if startedSound == recording { showListening() }
+            return
+        }
         if [.finishing, .writing, .discarding].contains(state) { nextWanted = true; return }
         guard state == .idle else { NSSound.beep(); return }
         held = true
@@ -171,16 +193,20 @@ final class Dictation {
     }
 
     private func listen() {
+        typer.begin()
+        openMicrophone(.listening)
+    }
+
+    private func openMicrophone(_ first: State) {
         session.clearScreen()
         updates = 0
         words = 0
         transcribing = nil
         dropped = false
-        typer.begin()
-        state = .listening
+        state = first
         session.type(" ")
         // Claude shows "tap to send" once the microphone is really on.
-        after(4, while: .listening) { me in
+        after(4, while: .listening) { me in     // by then an early start is a dictation, or gone
             if me.startedSound != me.recording { me.session.type("\u{1B}"); me.fail(me.session.problem ?? .hiccup("Claude's /voice didn't start.")) }
         }
     }
@@ -195,15 +221,22 @@ final class Dictation {
         }
     }
 
-    private var startedSound = 0
+    private func showListening() { Sound.start.play(); indicator.show(.listening) }
+
+    private var startedSound = 0            // the recording whose microphone is on
     private var micOnSince = Date()
     private var stopped = Date()
     private var transcribing: Date?     // when /voice last showed that it is working on this recording
     private func screenChanged() {
         if session.asksForTrust { trustOnce(); return }
         if state == .finishing { checkForNothing(); return }
+        guard state == .listening || state == .early else { return }
+        if startedSound != recording, session.shows("taptosend") {
+            startedSound = recording
+            micOnSince = Date()
+            if state == .listening { showListening() }
+        }
         guard state == .listening else { return }
-        if startedSound != recording, session.shows("taptosend") { startedSound = recording; micOnSince = Date(); Sound.start.play(); indicator.show(.listening) }
         // /voice stops by itself after a minute of silence or ten minutes, and keeps the words unsent.
         if session.shows("dictationstopped") { state = .finishing; session.type("\r"); giveUpLater() }
     }
@@ -342,7 +375,7 @@ final class Dictation {
     private func sessionEnded() {
         sessionIsReady = false
         boxIsFull = false
-        if state == .discarding { state = .idle }
+        if state == .discarding || state == .early { state = .idle }
         if state == .listening || state == .finishing { fail(.hiccup("Claude closed.")) }
     }
 

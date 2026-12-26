@@ -26,6 +26,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard server.start() else { Log.write("could not open the socket"); NSApp.terminate(nil); return }
         LiveTyper.requestAccess()
         dictation.warmUp()
+        fnKey.onDown = { [weak self] in self?.dictation.startEarly() }
+        fnKey.onNothing = { [weak self] in self?.dictation.dropEarly() }
         fnKey.onHold = { [weak self] in self?.dictation.hold() }
         fnKey.onDoubleTap = { [weak self] in self?.dictation.keepListening() }
         fnKey.onPress = { [weak self] in self?.dictation.stopListening() ?? false }

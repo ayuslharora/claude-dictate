@@ -38,9 +38,13 @@ final class Indicator {
         panel = makePanel()
     }
 
+    /// Listens for the wave already, without showing anything. show() goes on from here.
+    func prepare() { loudness.start() }
+
     /// `preview` moves the wave by itself, without the microphone.
     func show(_ look: Look?, preview: Bool = false) {
-        if timer != nil { timer?.invalidate(); timer = nil; loudness.stop() }
+        if let t = timer { t.invalidate(); timer = nil }
+        if look != .listening { loudness.stop() }
         round += 1
         guard let look else { hide(); return }
         renewPanel()

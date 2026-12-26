@@ -11,7 +11,12 @@ final class Loudness {
     /// Nil when the microphone gave too little to tell.
     var heardSound: Bool? { measured < 10 ? nil : loud >= 3 }
 
+    private var on = false                                  // main thread only
+
+    /// Does nothing when it is on already.
     func start() {
+        guard !on else { return }
+        on = true
         waiting = []; measured = 0; loud = 0
         queue.async { [self] in
             let e = AVAudioEngine(), input = e.inputNode, format = input.outputFormat(forBus: 0)
@@ -25,6 +30,8 @@ final class Loudness {
     }
 
     func stop() {
+        guard on else { return }
+        on = false
         queue.async { [self] in
             engine?.inputNode.removeTap(onBus: 0)
             engine?.stop()
